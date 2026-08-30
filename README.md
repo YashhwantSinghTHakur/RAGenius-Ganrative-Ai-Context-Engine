@@ -1,4 +1,4 @@
-# Generative AI Course Context Engine 🎓
+# RAGenius Generative AI Course Context Engine 🎓
 
 An AI-powered backend teaching assistant built to process educational course videos. It uses a Retrieval-Augmented Generation (RAG) pipeline to ingest course material, transcribe it, and intelligently answer student queries or generate MCQ quizzes in a friendly **Hinglish** tone.
 
