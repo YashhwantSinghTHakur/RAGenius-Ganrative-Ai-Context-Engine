@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pydantic<3
+numpy
+pandas
+scikit-learn
+joblib
+requests
+openai-whisper

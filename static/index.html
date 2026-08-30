@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Teaching Assistant (RAG) – FYP</title>
+  <!-- Bootstrap CSS -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+  <style>
+    body {
+      background: #f5f7fb;
+    }
+    .chat-container {
+      max-width: 1100px;
+      margin: 30px auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+      padding: 20px;
+    }
+    .chat-box {
+      height: 420px;
+      overflow-y: auto;
+      border: 1px solid #e2e2e2;
+      border-radius: 10px;
+      padding: 15px;
+      background: #fafafa;
+    }
+    .msg-user {
+      text-align: right;
+      margin-bottom: 12px;
+    }
+    .msg-user .bubble {
+      display: inline-block;
+      background: #0d6efd;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 12px 12px 0 12px;
+      max-width: 70%;
+    }
+    .msg-bot {
+      text-align: left;
+      margin-bottom: 12px;
+    }
+    .msg-bot .bubble {
+      display: inline-block;
+      background: #e9ecef;
+      padding: 8px 12px;
+      border-radius: 12px 12px 12px 0;
+      max-width: 80%;
+    }
+    .sources-box {
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+    }
+    .quiz-card {
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: #ffffff;
+    }
+    .loading-dots::after {
+      content: '...';
+      animation: dots 1s steps(5, end) infinite;
+    }
+    @keyframes dots {
+      0%, 20% { content: ''; }
+      40% { content: '.'; }
+      60% { content: '..'; }
+      80%, 100% { content: '...'; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container chat-container">
+    <div class="row mb-3">
+      <div class="col-12 text-center">
+        <h2 class="fw-bold">Smart Teaching Assistant (RAG)</h2>
+        <p class="text-muted mb-0">
+          Final Year Project – Intelligent Web Dev Learning Buddy (Hinglish)
+        </p>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Left controls -->
+      <div class="col-md-3">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h6 class="card-title fw-bold">Mode select karo</h6>
+            <div class="mb-2">
+              <label class="form-label">Learning Mode</label>
+              <select id="modeSelect" class="form-select">
+                <option value="chat">Explain / Doubt Clear</option>
+                <option value="summary">Short Summary</option>
+              </select>
+            </div>
+
+            <hr />
+
+            <h6 class="card-title fw-bold">Quiz Mode</h6>
+            <div class="mb-2">
+              <label class="form-label">Topic (Quiz ke liye)</label>
+              <input
+                type="text"
+                id="quizTopic"
+                class="form-control"
+                placeholder="e.g. HTML images, links..."
+              />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">No. of Questions</label>
+              <input
+                type="number"
+                id="quizCount"
+                class="form-control"
+                value="5"
+                min="1"
+                max="10"
+              />
+            </div>
+            <button id="quizBtn" class="btn btn-outline-primary w-100">
+              🎯 Generate Quiz
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body">
+            <h6 class="card-title fw-bold">Sources (Videos)</h6>
+            <div id="sourcesBox" class="sources-box small text-muted">
+              <p class="mb-0">Abhi tak koi sources nahi hai.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center chat -->
+      <div class="col-md-6">
+        <div class="mb-2">
+          <label for="questionInput" class="form-label fw-bold">
+            Apna sawaal type karo (course-related) 👇
+          </label>
+          <textarea
+            id="questionInput"
+            rows="3"
+            class="form-control"
+            placeholder="e.g. Sir CSS ka basic kaha explain kiya hai? ya 'SEO kya hota hai?'"
+          ></textarea>
+        </div>
+        <div class="d-flex justify-content-end mb-2">
+          <button id="sendBtn" class="btn btn-primary">
+            ➤ Ask Doubt
+          </button>
+        </div>
+
+        <div id="chatBox" class="chat-box">
+          <!-- Messages will appear here -->
+        </div>
+      </div>
+
+      <!-- Right: Quiz -->
+      <div class="col-md-3">
+        <div class="card h-100">
+          <div class="card-body">
+            <h6 class="card-title fw-bold">Quiz Result</h6>
+            <div id="quizBox" class="small">
+              <p class="text-muted mb-0">
+                Topic daalo aur “Generate Quiz” dabao 🙂
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS + dependencies -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+
+    const chatBox = document.getElementById("chatBox");
+    const questionInput = document.getElementById("questionInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const modeSelect = document.getElementById("modeSelect");
+    const sourcesBox = document.getElementById("sourcesBox");
+
+    const quizTopic = document.getElementById("quizTopic");
+    const quizCount = document.getElementById("quizCount");
+    const quizBtn = document.getElementById("quizBtn");
+    const quizBox = document.getElementById("quizBox");
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      if (role === "user") {
+        div.className = "msg-user";
+        div.innerHTML = `<div class="bubble">${text}</div>`;
+      } else {
+        div.className = "msg-bot";
+        div.innerHTML = `<div class="bubble">${text}</div>`;
+      }
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function renderSources(sources) {
+      sourcesBox.innerHTML = "";
+      if (!sources || sources.length === 0) {
+        sourcesBox.innerHTML = "<p class='mb-0'>Koi relevant video source nahi mila.</p>";
+        return;
+      }
+      sources.forEach((src, idx) => {
+        const p = document.createElement("p");
+        p.className = "mb-1";
+        const start = src.start.toFixed(1);
+        const end = src.end.toFixed(1);
+        p.innerHTML = `<strong>${idx + 1}.</strong> [Video ${src.number}] 
+          <em>${src.title}</em><br/>
+          ⏱️ ${start}s – ${end}s<br/>
+          <span class="text-muted">"${src.text.slice(0, 80)}..."</span>`;
+        sourcesBox.appendChild(p);
+      });
+    }
+
+    async function askQuestion() {
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      appendMessage("user", question);
+      questionInput.value = "";
+
+      // temporary "typing..." message
+      const loadingDiv = document.createElement("div");
+      loadingDiv.className = "msg-bot";
+      loadingDiv.innerHTML = `<div class="bubble">Soch raha hoon<span class="loading-dots"></span></div>`;
+      chatBox.appendChild(loadingDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      try {
+        const res = await fetch(`${API_BASE}/ask`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            question: question,
+            mode: modeSelect.value,
+          }),
+        });
+
+        const data = await res.json();
+        chatBox.removeChild(loadingDiv);
+
+        appendMessage("bot", (data.answer || "Kuch error aa gaya 😅"));
+        renderSources(data.sources || []);
+      } catch (err) {
+        console.error(err);
+        chatBox.removeChild(loadingDiv);
+        appendMessage("bot", "Server se connect nahi ho paya. Backend chal raha hai kya? 😅");
+      }
+    }
+
+    async function generateQuiz() {
+      const topic = quizTopic.value.trim();
+      const count = parseInt(quizCount.value || "5", 10);
+
+      if (!topic) {
+        alert("Pehle topic daalo champ! 😊");
+        return;
+      }
+
+      quizBox.innerHTML = "<p>Quiz generate ho raha hai<span class='loading-dots'></span></p>";
+
+      try {
+        const res = await fetch(`${API_BASE}/quiz`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            topic: topic,
+            num_questions: count,
+          }),
+        });
+
+        const data = await res.json();
+
+        // If proper JSON quiz
+        if (data.quiz && data.quiz.questions) {
+          const questions = data.quiz.questions;
+          quizBox.innerHTML = "";
+          questions.forEach((q, idx) => {
+            const card = document.createElement("div");
+            card.className = "quiz-card";
+
+            let optionsHtml = "";
+            (q.options || []).forEach((opt) => {
+              optionsHtml += `<div>• ${opt}</div>`;
+            });
+
+            card.innerHTML = `
+              <div class="fw-bold mb-1">Q${idx + 1}. ${q.question}</div>
+              <div class="mb-1">${optionsHtml}</div>
+              <div class="text-success small">Answer: ${q.answer}</div>
+            `;
+            quizBox.appendChild(card);
+          });
+        } else if (data.raw_text) {
+          quizBox.innerHTML = `
+            <p class="text-muted">LLM ne JSON format thoda galat de diya, plain text quiz dikhaya ja raha hai:</p>
+            <pre class="small">${data.raw_text}</pre>
+          `;
+        } else {
+          quizBox.innerHTML = "<p>Quiz generate karte waqt koi issue aa gaya 😅</p>";
+        }
+      } catch (err) {
+        console.error(err);
+        quizBox.innerHTML = "<p>Quiz API se connect nahi ho paya. Backend check karo.</p>";
+      }
+    }
+
+    sendBtn.addEventListener("click", askQuestion);
+    questionInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        askQuestion();
+      }
+    });
+
+    quizBtn.addEventListener("click", generateQuiz);
+  </script>
+</body>
+</html>
